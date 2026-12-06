@@ -82,7 +82,7 @@ router.post("/publications", async (req, res) => {
       categorie: { $nin: req.body },
       enabled: true,
     })
-      .sort({ year: 1, month: 1, trimestre: 1, updatedAt: 1 })
+      .sort({ year: -1, month: -1, trimestre: -1, updatedAt: -1 })
       .limit(25);
     res.status(200).send(fichiers || []);
   } catch (error) {
