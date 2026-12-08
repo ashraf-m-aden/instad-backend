@@ -11,29 +11,8 @@ const all = require("./routers/index");
 const app = express();
 const port = process.env.PORT || 3001;
 
-const allowedOrigins = [
-  "https://instad-dj-6abc7b0eb612.herokuapp.com",
-  "http://localhost:3000",
-  "https://instad-stagging.netlify.app",
-  "http://localhost:3003",
-  "https://instad.dj",
-  "https://www.instad.dj",
-];
 const configCORS = {
-  origin: function (origin, callback) {
-    console.log("Origin:", origin);
-    if (!origin) {
-      console.log("Pas d'origin - AUTORISÉ");
-      return callback(null, true);
-    }
-
-    if (allowedOrigins.includes(origin)) {
-      console.log("Origin trouvée - AUTORISÉ");
-      callback(null, true);
-    } else {
-      callback(new Error("Not allowed by CORS"));
-    }
-  },
+  origin: true,
   methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE"],
   allowedHeaders: [
     "Origin",
