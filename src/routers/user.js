@@ -49,21 +49,56 @@ router.patch("/user/mdp/:id", auth, async (req, res) => {
   }
 });
 
+// Vrai si l'utilisateur porte le role administrateur. Les roles sont saisis
+// cote admin (enum `roles` du frontend, valeur "Admin") : on compare sans
+// tenir compte de la casse pour ne pas dependre de cette orthographe.
+const estAdmin = (user) =>
+  (user?.roles || []).some((role) => String(role).toLowerCase() === "admin");
+
+// Suppression definitive d'un compte. Cette route basculait auparavant
+// `enabled` malgre son verbe DELETE ; la (des)activation passe desormais par
+// PATCH /user { enabled }, qui conserve le compte et son historique.
 router.delete("/user/:id", auth, async (req, res) => {
-  // desactiver un utilisateur
-  const user = await User.findById(req.params.id);
-  if (!user) {
-    return res.status(404).send("Les données sont introuvables");
+  if (!estAdmin(req.user)) {
+    return res
+      .status(403)
+      .send("Seul un administrateur peut supprimer un compte");
   }
+  if (req.params.id === req.user._id.toString()) {
+    // Se supprimer soi-meme deconnecte l'admin au milieu de l'operation.
+    return res
+      .status(400)
+      .send("Vous ne pouvez pas supprimer votre propre compte");
+  }
+
   try {
-    user.enabled = !user.enabled; // j'active ou desactive L'utilisateur
-    await user.save();
-    res.status(200).send(user);
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).send("Les données sont introuvables");
+    }
+
+    if (estAdmin(user)) {
+      // Supprimer le dernier administrateur rendrait l'administration
+      // inaccessible : plus personne ne pourrait creer de compte ensuite.
+      const admins = await User.countDocuments({
+        roles: { $regex: "^admin$", $options: "i" },
+      });
+      if (admins <= 1) {
+        return res
+          .status(400)
+          .send("Impossible de supprimer le dernier administrateur");
+      }
+    }
+
+    await user.deleteOne();
+    // Les jetons disparaissent avec le document : les sessions ouvertes de ce
+    // compte tombent en 401 au prochain appel (cf. middleware/auth).
+    return res.status(200).send(user);
   } catch (error) {
     res
       .status(500)
       .send(
-        "Une erreur est survenue lors de la modification veuillez réessayer."
+        "Une erreur est survenue lors de la suppression veuillez réessayer."
       );
   }
 });
